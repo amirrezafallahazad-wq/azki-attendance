@@ -71,6 +71,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:10px 8px;
 #toast div{background:var(--solid);color:var(--tx);border:1px solid var(--no);padding:12px 18px;border-radius:14px;animation:up .4s both;max-width:90vw;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .login{max-width:410px;margin:8vh auto}.bell{position:relative;cursor:pointer;font-size:20px}.bell em{position:absolute;top:-6px;left:-6px;background:var(--no);color:#fff;border-radius:50%;font-size:11px;width:17px;height:17px;display:grid;place-items:center;font-style:normal}
 .calw{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.cwd{text-align:center;font-size:12px;color:var(--mut);font-weight:700}.dc{min-height:82px;border-radius:14px;padding:8px;border:1px solid var(--bd);display:flex;flex-direction:column;gap:2px;transition:.2s}.dce{background:var(--solid)}.dc b{font-size:17px}.dc span{font-size:14px;font-weight:700}.dc small{font-size:11px;direction:ltr}.dc.ed{cursor:pointer}.dc.ed:hover{transform:translateY(-3px);border-color:var(--p)}.dc.frd b{color:var(--no)}.br{border:2px solid transparent;border-radius:14px;padding:10px 20px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;opacity:.6;transition:.2s}.br.on{opacity:1;border-color:var(--p);transform:scale(1.06)}@media(max-width:600px){.dc{min-height:60px;padding:4px}.dc span{font-size:10px}}
+.lim{display:inline-block;margin-top:3px;padding:0 4px;border-radius:6px;font-size:10px;background:rgba(127,127,160,.18)}.lim.full{background:var(--no);color:#fff}
 .fc{padding:10px 16px;border-radius:14px;background:rgba(244,63,94,.08);border:1px solid var(--bd);font-size:13px}
 @media(max-width:860px){.shell{flex-direction:column}.side{width:100%;position:static}nav{display:flex;overflow-x:auto;gap:4px}.nv{white-space:nowrap;width:auto}.clock{font-size:34px}}
 </style>
@@ -81,8 +82,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:10px 8px;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ====== تنظیمات Supabase (این دو خط را با مقادیر پروژه خودتان عوض کنید) ======
-const SB_URL='https://sgbofeamqbdplwqckvmq.supabase.co';
-const SB_KEY='sb_publishable__z71wx_5QtFZge286JUeUA_NshfC4AO';
+const SB_URL='https://YOUR-PROJECT.supabase.co';
+const SB_KEY='sb_publishable_YOUR_KEY';
 // ================================================================
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -136,20 +137,21 @@ function save(){if(!me)return;[...db.gl,...db.notif].forEach(x=>{if(!x.id)x.id=n
   if(up.length)ops.push(()=>sb.from(c.t).upsert(up,{onConflict:c.pk}));
   del.forEach(r=>ops.push(()=>{let d=sb.from(c.t).delete();c.pk.split(',').forEach(f=>{d=d.eq(f,r[f])});return d}))}
  if(me.role=='admin')db.users.forEach(u=>{const j=JSON.stringify(u.co);if(snapCo[u.id]!==j){snapCo[u.id]=j;ops.push(()=>sb.from('profiles').update({co:u.co}).eq('id',u2s(u.id)))}});
- Q=Q.then(async()=>{for(const o of ops){const{error}=await o();if(error){toast('خطا در ذخیره: '+error.message);console.error(error)}}})}
+ Q=Q.then(async()=>{let bad=0;for(const o of ops){const{error}=await o();if(error){bad=1;toast('⛔ '+(error.message.includes('row-level security')?'اجازه این تغییر را ندارید (ماه قفل شده است)':error.message),10000);console.error(error)}}if(bad)setTimeout(()=>refresh(1),500)})}
 function cell(uid,d){const o=db.ov[uid+'_'+d];if(o)return o;const e=db.sd[uid+'_'+d];if(e)return e.s;
  const r=db.req.find(x=>x.uid==uid&&x.date==d&&x.status=='approved');if(r)return{off:'O',leave:'L',hour:'H'}[r.type];
  if(db.att.some(a=>a.uid==uid&&a.date==d))return'P';
  return''}
 const dayMin=a=>a.out?mins(a.out)-mins(a.in):null;
+const OFF_MAX=15,isTF=d=>[4,5].includes(dt(d).getDay()),offCount=(d,skip)=>experts().filter(u=>u.id!=skip&&cell(u.id,d)=='O').length;
 const sum=a=>a.reduce((x,y)=>x+y,0);
 function avg(uid){const l=db.att.filter(a=>a.uid==uid&&a.out).map(dayMin);return l.length?sum(l)/l.length:null}
 function stats(uid,M){const c={P:0,O:0,L:0,H:0};M.days.forEach(d=>{const s=cell(uid,d);if(s)c[s]++});
  const at=db.att.filter(a=>a.uid==uid&&M.days.includes(a.date)),h=at.filter(a=>a.out).map(dayMin),ins=at.map(a=>mins(a.in));
  return{c,avg:h.length?sum(h)/h.length:null,tot:sum(h),arr:ins.length?sum(ins)/ins.length:null}}
 const hoursOf=(uid,d)=>{const a=db.att.find(x=>x.uid==uid&&x.date==d);return a&&a.out?Math.round(dayMin(a)/6)/10:0};
-function cnt(d,ex){const c={P:0,X:0,A:0};if(d>today())return c;ex.forEach(u=>{const s=cell(u.id,d);s=='P'?c.P++:s==''?c.A++:c.X++});return c}
-function toast(t){const e=document.createElement('div');e.textContent=t;$('#toast').append(e);setTimeout(()=>e.remove(),6500)}
+function cnt(d,ex){const c={P:0,X:0,A:0};ex.forEach(u=>{const s=cell(u.id,d);s=='P'?c.P++:s==''?c.A++:c.X++});return c}
+function toast(t,ms){const e=document.createElement('div');e.textContent=t;$('#toast').append(e);setTimeout(()=>e.remove(),ms||6500)}
 function showNotifs(){const un=db.notif.filter(n=>n.uid==me.id&&!n.read);un.forEach(n=>{toast('🔔 '+n.text);n.read=true});if(un.length)save()}
 async function enter(){try{await pull();const{data}=await sb.auth.getUser();me=db.users.find(u=>U2S[u.id]==data.user.id);
  if(!me){await sb.auth.signOut();toast('پروفایل این کاربر ساخته نشده است');return render()}
@@ -167,7 +169,7 @@ function sendReq(){const type=$('#rt').value,date=$('#rd').value;if(!date)return
  const r={id:nid(),uid:me.id,type,date,reason:$('#rr').value,status:'pending'};
  if(type=='hour'){r.from=$('#rf').value;r.to=$('#re').value;if(!r.from||!r.to)return toast('ساعت شروع و پایان را وارد کنید')}
  db.req.push(r);save();render();toast('✅ درخواست برای مدیر ارسال شد')}
-function decide(id,ok){const r=db.req.find(x=>x.id==id),n=$('#n'+id);const note=n?n.value:'';
+function decide(id,ok){const r=db.req.find(x=>x.id==id),n=$('#n'+id);const note=n?n.value:'';if(ok&&r.type=='off'&&isTF(r.date)&&offCount(r.date,r.uid)>=OFF_MAX)return toast('⛔ سقف اف در '+fa(r.date)+' پر است ('+fn(offCount(r.date,r.uid))+' از '+fn(OFF_MAX)+' نفر). تایید انجام نشد',15000);
  r.status=ok?'approved':'rejected';r.note=note;
  db.notif.push({uid:r.uid,text:ok?`درخواست ${TY[r.type]} شما برای ${fa(r.date)} تایید شد`:`درخواست ${TY[r.type]} شما برای ${fa(r.date)} رد شد. ${note} لطفا اصلاح کنید`,read:false});save();render()}
 function back(id){const r=db.req.find(x=>x.id==id);r.status='returned';db.notif.push({uid:r.uid,text:`درخواست ${TY[r.type]} شما برای ${fa(r.date)} برای اصلاح برگشت داده شد`,read:false});save();render()}
@@ -186,7 +188,7 @@ function jpick(){const t=jp(new Date()),cy=t.year||t.relatedYear,N=['فرورد�
 function jupd(){const y=+$('#jy').value,m=+$('#jm').value;let d=+$('#jd').value;const mx=m<=6?31:m<=11?30:29;if(d>mx){d=mx;$('#jd').value=d}$('#rd').value=j2g(y,m,d)}
 function jset(g){const j=jp(dt(g));$('#jy').value=j.year||j.relatedYear;$('#jm').value=j.month;$('#jd').value=j.day;$('#rd').value=g}
 function tg(){const h=$('#rt').value=='hour';document.querySelectorAll('.hh').forEach(e=>e.style.display=h?'block':'none')}
-function cyc(u,d){const L=['P','O','L','H',''],n=L[(L.indexOf(cell(u,d))+1)%5],k=u+'_'+d;n?db.ov[k]=n:delete db.ov[k];save();render()}
+function cyc(u,d){const L=['P','O','L','H',''],n=L[(L.indexOf(cell(u,d))+1)%5],k=u+'_'+d;n?db.ov[k]=n:delete db.ov[k];if(n=='O'&&isTF(d)&&offCount(d,u)>=OFF_MAX)toast('⚠️ سقف اف '+fa(d)+' پر بود ('+fn(OFF_MAX)+' نفر)؛ با این تغییر بیشتر شد',10000);save();render()}
 const lk=(u,k)=>db.lock[u+'_'+k]||{st:'draft'};
 function curG(u){const l=db.gl.filter(x=>x.uid==u);return l.length?l[l.length-1].g:''}
 function setGrade(u,g){const n=$('#gn'+u),p=curG(u);if(p==g)return;db.gl.push({uid:u,g,d:today(),note:n?n.value:''});db.notif.push({uid:u,text:'گرید شما '+(!p?'ثبت شد':g<p?'ارتقا یافت 🎉':'تغییر کرد')+' (از '+(p||'—')+' به '+g+')',read:false});save();render()}
@@ -196,7 +198,7 @@ function paint(d){const M=month(mo),k=me.id+'_'+d;if(lk(me.id,M.key).st!='draft'
 function notifyAdmins(t){db.users.filter(u=>u.role=='admin').forEach(a=>db.notif.push({uid:a.id,text:t,read:false}))}
 function submitMonth(k){db.lock[me.id+'_'+k]={st:'submitted'};notifyAdmins(me.name+' ثبت ماه را ارسال کرد');save();render();toast('✅ ثبت ماه ارسال شد')}
 function askEdit(){notifyAdmins(me.name+' درخواست اجازه ویرایش ثبت ماه را دارد');save();toast('درخواست برای مدیر ارسال شد')}
-function sheetOk(u,k){db.lock[u+'_'+k]={st:'approved'};db.notif.push({uid:u,text:'ثبت ماه شما تایید شد ✔',read:false});save();render()}
+function sheetOk(u,k){const bad=month(mo).days.filter(d=>isTF(d)&&cell(u,d)=='O'&&offCount(d,u)>=OFF_MAX);if(bad.length)return toast('⛔ سقف اف پر است: '+bad.map(d=>fa(d)+' ('+fn(offCount(d,u))+' نفر)').join('، ')+' — تایید انجام نشد. ثبت را برگردانید یا اف فرد دیگری را تغییر دهید',15000);db.lock[u+'_'+k]={st:'approved'};db.notif.push({uid:u,text:'ثبت ماه شما تایید شد ✔',read:false});save();render()}
 function sheetBack(u,k){const n=$('#sn'+u),m=n?n.value:'';db.lock[u+'_'+k]={st:'draft',note:m};db.notif.push({uid:u,text:'مدیر اجازه ویرایش ثبت ماه را داد. '+m+' لطفا اصلاح و دوباره ثبت کنید',read:false});save();render()}
 function sheetTable(M,ex){return `<div class="wrap"><table><tr><th>کارشناس</th><th>اف</th><th>مرخصی</th><th>ساعتی</th><th>وضعیت</th><th></th></tr>`+ex.map(u=>{const L=lk(u.id,M.key),s=stats(u.id,M).c,t={draft:['در حال ثبت','t-p'],submitted:['منتظر تایید','t-p'],approved:['تایید شد','t-a']}[L.st];
  return `<tr><td><a class="lk" onclick="openDet(${u.id})">${esc(u.name)}</a></td><td>${s.O}</td><td>${s.L}</td><td>${s.H}</td><td><span class="tag ${t[1]}">${t[0]}</span></td><td>${L.st=='submitted'?`<button class="btn ok" onclick="sheetOk(${u.id},'${M.key}')">تایید</button> `:''}${L.st!='draft'?`<input id="sn${u.id}" placeholder="پیام برای کارشناس" style="width:150px;margin:0"> <button class="btn no" onclick="sheetBack(${u.id},'${M.key}')">↩ اجازه ویرایش (برگشت)</button>`:'<span class="mut">هنوز ثبت نهایی نکرده</span>'}</td></tr>`}).join('')+'</table></div>'}
@@ -207,24 +209,21 @@ function csvM(){const M=month(mo),rows=[['کارشناس',...M.days.map(d=>jp(dt
 function filt(){const u=$('#fu')?$('#fu').value:'',m=$('#fm')?$('#fm').value:'';return db.att.filter(a=>(!u||a.uid==u)&&(!m||(a.date>=m.split('|')[0]&&a.date<=m.split('|')[1]))).sort((a,b)=>b.date.localeCompare(a.date))}
 function days(n){const o=[];for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);o.push(dstr(d))}return o}
 function barChart(list,f){const mx=Math.max(1,...list.map(f));return '<div class="bars">'+list.map((d,i)=>`<div title="${f(d)}"><span>${f(d)||''}</span><i style="height:${f(d)/mx*100}%;animation-delay:${i*.03}s"></i>${d.slice(8)}</div>`).join('')+'</div>'}
-function dayChart(M,ex){const n=ex.length||1,N=M.days.length,td=today(),pts=[];M.days.forEach((d,i)=>{if(d<=td){const p=cnt(d,ex).P;pts.push([100-(i+.5)/N*100,100-p/n*100,p])}});
+function dayChart(M,ex){const n=ex.length||1,N=M.days.length,td=today(),pts=[];M.days.forEach((d,i)=>{const p=cnt(d,ex).P;pts.push([100-(i+.5)/N*100,100-p/n*100,p])});
  const av=pts.length?sum(pts.map(p=>p[2]))/pts.length:0,ay=100-av/n*100;
- return `<div class="avl"><span><i style="background:var(--ok)"></i>حاضر</span><span><i style="background:var(--warn)"></i>مرخصی و اف</span><span><i style="background:rgba(148,163,184,.55)"></i>بدون حضور</span><span><i style="background:#fff;border:2px solid var(--p)"></i>خط روند حضور</span><span>میانگین حاضر در روز: <b>${fn(av.toFixed(1))}</b> از ${fn(n)} نفر (خط چین)</span></div><div class="sw">${dayBars(M,ex)}<div class="ov"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="0" x2="100" y1="${ay}" y2="${ay}" stroke="#fff" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" opacity=".85"/><polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"/></svg>${pts.map(p=>`<i class="dot" style="left:${p[0]}%;top:${p[1]}%"></i>`).join('')}</div></div>`}
+ return `<div class="avl"><span><i style="background:var(--ok)"></i>حاضر</span><span><i style="background:var(--warn)"></i>مرخصی و اف</span><span><i style="background:rgba(148,163,184,.55)"></i>بدون حضور / ثبت‌نشده</span><span><i style="background:#fff;border:2px solid var(--p)"></i>خط روند حضور</span><span>میانگین حاضر در روز: <b>${fn(av.toFixed(1))}</b> از ${fn(n)} نفر (خط چین)</span></div><div class="sw">${dayBars(M,ex)}<div class="ov"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="0" x2="100" y1="${ay}" y2="${ay}" stroke="#fff" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" opacity=".85"/><polyline fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"/></svg>${pts.map(p=>`<i class="dot" style="left:${p[0]}%;top:${p[1]}%"></i>`).join('')}</div></div>`}
 function dayBars(M,ex){const n=ex.length||1;return '<div class="stk">'+M.days.map((d,i)=>{const c=cnt(d,ex),f=dt(d).getDay()==5,a=`animation-delay:${i*.03}s`;
  return `<div title="${fa(d)}: ${c.P} حاضر، ${c.X} مرخصی/اف، ${c.A} غایب"><span class="${f?'fri':''}">${c.P}</span><div class="sg"><u style="height:${c.A/n*100}%;background:rgba(148,163,184,.55);${a}"></u><u style="height:${c.X/n*100}%;background:var(--warn);${a}"></u><u style="height:${c.P/n*100}%;background:var(--ok);${a}"></u></div><small class="${f?'fri':''}">${fn(jp(dt(d)).day)}</small></div>`}).join('')+'</div>'}
 const legend=()=>'<div class="lg">'+Object.entries(SM).map(([k,v])=>`<span><i class="s-${k}">${v[1]}</i>${v[0]}</span>`).join('')+'</div>';
 const mnav=M=>`<span class="mnav"><button class="btn" onclick="mo--;render()">ماه قبل</button><b>${M.label}</b><button class="btn" onclick="mo++;render()">ماه بعد</button></span>`;
 function matrix(us,adm){const M=month(mo);
- return `<div class="wrap"><table class="mx"><tr><th class="nm">کارشناس</th>${M.days.map(d=>{const g=dt(d);return `<th class="${g.getDay()==5?'fri':''}">${fn(jp(g).day)}<br><small>${WD[g.getDay()]}</small></th>`}).join('')}</tr>`+
+ return `<div class="wrap"><table class="mx"><tr><th class="nm">کارشناس</th>${M.days.map(d=>{const g=dt(d);return `<th class="${g.getDay()==5?'fri':''}">${fn(jp(g).day)}<br><small>${WD[g.getDay()]}</small>${adm===1&&isTF(d)?`<br><small class="lim ${offCount(d)>=OFF_MAX?'full':''}">${fn(offCount(d))}/${fn(OFF_MAX)}</small>`:''}</th>`}).join('')}</tr>`+
  us.map(u=>`<tr><td class="nm">${adm?`<a class="lk" onclick="openDet(${u.id})">${esc(u.name)}</a>`:esc(u.name)}</td>${M.days.map(d=>{const c=cell(u.id,d);return `<td class="${c?'s-'+c:''}" ${adm?`onclick="cyc(${u.id},'${d}')" style="cursor:pointer"`:''} title="${c?SM[c][0]:''}">${c?SM[c][1]:''}</td>`}).join('')}</tr>`).join('')+'</table></div>'}
 const chips=(u,ed)=>CO.map(c=>{const on=u.co.includes(c);return ed?`<span class="chip ${on?'on':''}" onclick="tco(${u.id},'${c}')">${c}</span>`:on?`<span class="chip on">${c}</span>`:''}).join('')||'<span class="mut">—</span>';
 function reqTable(list,adm){return `<div class="wrap"><table><tr>${adm?'<th>کارشناس</th>':''}<th>نوع</th><th>تاریخ</th><th>ساعت</th><th>دلیل</th><th>وضعیت</th><th></th></tr>`+(list.map(r=>`<tr>${adm?`<td>${esc(U(r.uid).name)}</td>`:''}<td>${TY[r.type]}</td><td>${fa(r.date)}</td><td>${r.from?r.from+' تا '+r.to:'—'}</td><td>${esc(r.reason||'')}${r.note?`<br><span class="mut">پاسخ: ${esc(r.note)}</span>`:''}</td><td><span class="tag ${ST[r.status][1]}">${ST[r.status][0]}</span></td><td>${adm&&r.status=='pending'?`<input id="n${r.id}" placeholder="دلیل رد (اختیاری)" style="width:140px;margin:0"> <button class="btn ok" onclick="decide(${r.id},1)">تایید</button> <button class="btn no" onclick="decide(${r.id},0)">رد</button>`:''}${adm&&r.status!='pending'&&r.status!='returned'?`<button class="btn" onclick="back(${r.id})">↩ برگشت</button>`:''}${!adm&&(r.status=='rejected'||r.status=='returned')?`<button class="btn pr" onclick="editReq(${r.id})">اصلاح</button>`:''}</td></tr>`).join('')||'<tr><td colspan=7 class="mut">موردی نیست</td></tr>')+'</table></div>'}
 function statCards(s){return `<div class="grid g4">${[['روز حضور',s.c.P,'ok'],['اف',s.c.O,'c'],['مرخصی',s.c.L,'warn'],['مرخصی ساعتی',s.c.H,'p'],['میانگین ساعت کار',hm(s.avg)],['میانگین ساعت ورود',hm(s.arr)],['مجموع ساعت',Math.round(s.tot/60)]].map(x=>`<div class="card"><h3>${x[0]}</h3><div class="big" ${x[2]?`style="color:var(--${x[2]})"`:''}>${x[1]}</div></div>`).join('')}</div>`}
 function adminView(){const ex=experts(),td=today(),M=month(mo);
- if(tab=='dash'){const pend=db.req.filter(r=>r.status=='pending').length,a=sum(db.att.filter(x=>x.out).map(dayMin))/(db.att.filter(x=>x.out).length||1);
-  return `<div class="top2"><h2>🗓️ نمای کلی ماه (همه روزها)</h2>${mnav(M)}</div><div class="card">${legend()}${matrix(ex,1)}<p class="mut">روی هر خانه کلیک کنید تا وضعیت تغییر کند. روی اسم کارشناس بزنید تا صفحه جزئیاتش باز شود.</p></div><div class="card mt"><h3>وضعیت هر روز ماه — جمعه‌ها قرمز</h3>${dayChart(M,ex)}</div><div class="grid g4 mt"><div class="card"><h3>کارشناسان</h3><div class="big">${ex.length}</div></div><div class="card"><h3>حاضر امروز</h3><div class="big" style="color:var(--ok)">${db.att.filter(x=>x.date==td).length}</div></div><div class="card"><h3>درخواست در انتظار</h3><div class="big" style="color:var(--warn)">${pend}</div></div><div class="card"><h3>میانگین حضور کل</h3><div class="big">${hm(a)}</div></div></div>
-  <div class="grid mt">
-  <div class="card"><h3>میانگین ساعت حضور (برای جزئیات کلیک کنید)</h3>${ex.map(e=>{const v=avg(e.id)||0;return `<div class="hb"><a class="lk" onclick="openDet(${e.id})">${esc(e.name)}</a> — ${hm(v)}<b style="width:${v/600*100}%"></b></div>`}).join('')}</div></div>`}
+ if(tab=='dash'){return `<div class="top2"><h2>📊 نمودار حضور ماه</h2>${mnav(M)}</div><div class="card">${dayChart(M,ex)}</div>`}
  if(tab=='month'){const fr=M.days.filter(d=>dt(d).getDay()==5&&d<=td);
   return `<div class="top2"><h2>🗓️ نمای کلی ماه</h2>${mnav(M)}</div><div class="card">${legend()}${matrix(ex,1)}<p class="mut">برای تغییر وضعیت روی خانه‌ها کلیک کنید. کارشناس فقط مشاهده می‌کند و اگر «برگشت» بزنید می‌تواند درخواستش را اصلاح کند.</p></div>
   <div class="card mt"><h3>وضعیت هر روز ماه — جمعه‌ها قرمز</h3>${dayChart(M,ex)}<div class="row mt" style="flex-wrap:wrap">${fr.map(d=>{const c=cnt(d,ex);return `<div class="fc">جمعه ${fa(d).replace('جمعه','')}: <b>${c.P}</b> نفر حاضر · <b>${c.A+c.X}</b> نفر نیستند</div>`}).join('')||'<span class="mut">جمعه‌ای در این ماه گذشته نیست</span>'}</div></div>`}
